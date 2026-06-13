@@ -13,7 +13,7 @@ export default function ReferralCapture() {
   useEffect(() => {
     const capture = async () => {
       if (code) {
-        await AsyncStorage.setItem("affiliate_code", code);
+        await AsyncStorage.setItem("affiliate_ref", code);
       }
       if (session) {
         router.replace("/(tabs)/products");
