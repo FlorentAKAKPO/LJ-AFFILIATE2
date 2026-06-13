@@ -5,21 +5,16 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   RefreshControl,
-  Modal,
-  TextInput,
   ActivityIndicator,
   Platform,
-  ScrollView,
 } from "react-native";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons, Feather } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/context/auth";
 import { useColors } from "@/hooks/useColors";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 interface Product {
   id: string;
@@ -33,12 +28,9 @@ interface Product {
 export default function ProductsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   const loadProducts = useCallback(async () => {
     const { data } = await supabase.from("products").select("*");
@@ -54,10 +46,9 @@ export default function ProductsScreen() {
     setRefreshing(false);
   };
 
-  const openCheckout = (product: Product) => {
+  const goToCheckout = (product: Product) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedProduct(product);
-    setCheckoutOpen(true);
+    router.push({ pathname: "/checkout", params: { product: product.name } });
   };
 
   const s = styles(colors, insets);
@@ -94,18 +85,9 @@ export default function ProductsScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <ProductCard product={item} onBuy={() => openCheckout(item)} colors={colors} />
+          <ProductCard product={item} onBuy={() => goToCheckout(item)} colors={colors} />
         )}
       />
-
-      {checkoutOpen && selectedProduct && (
-        <CheckoutModal
-          product={selectedProduct}
-          userId={user?.id}
-          onClose={() => { setCheckoutOpen(false); setSelectedProduct(null); }}
-          colors={colors}
-        />
-      )}
     </View>
   );
 }
@@ -187,155 +169,6 @@ function ProductCard({ product, onBuy, colors }: { product: Product; onBuy: () =
         <Text style={s.btnText}>Acheter le produit</Text>
       </TouchableOpacity>
     </View>
-  );
-}
-
-function CheckoutModal({
-  product,
-  userId,
-  onClose,
-  colors,
-}: {
-  product: Product;
-  userId?: string;
-  onClose: () => void;
-  colors: ReturnType<typeof useColors>;
-}) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
-  const insets = useSafeAreaInsets();
-
-  const submit = async () => {
-    if (!name || !email) {
-      Alert.alert("Erreur", "Nom et email requis.");
-      return;
-    }
-    setLoading(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    const affiliateCode = await AsyncStorage.getItem("affiliate_code");
-
-    const { error } = await supabase.from("orders").insert({
-      product_id: product.id,
-      customer_name: name,
-      customer_email: email,
-      customer_phone: phone,
-      affiliate_code: affiliateCode,
-      user_id: userId,
-    });
-
-    setLoading(false);
-    if (error) {
-      Alert.alert("Erreur", "Une erreur est survenue.");
-    } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Commande confirmée !", "Votre commande a été enregistrée.", [
-        { text: "OK", onPress: onClose },
-      ]);
-    }
-  };
-
-  const s = StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.85)",
-      justifyContent: "flex-end",
-    },
-    sheet: {
-      backgroundColor: colors.card,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 24,
-      paddingBottom: insets.bottom + 24 + (Platform.OS === "web" ? 34 : 0),
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      backgroundColor: colors.muted,
-      borderRadius: 2,
-      alignSelf: "center",
-      marginBottom: 20,
-    },
-    closeRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 4,
-    },
-    title: {
-      fontSize: 18,
-      fontWeight: "700" as const,
-      color: colors.foreground,
-      fontFamily: "Inter_700Bold",
-    },
-    productName: {
-      fontSize: 14,
-      color: colors.mutedForeground,
-      fontFamily: "Inter_400Regular",
-      marginBottom: 20,
-    },
-    price: {
-      fontSize: 22,
-      fontWeight: "700" as const,
-      color: colors.primary,
-      fontFamily: "Inter_700Bold",
-      marginBottom: 20,
-    },
-    input: {
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 13,
-      color: colors.foreground,
-      fontSize: 15,
-      marginBottom: 12,
-      fontFamily: "Inter_400Regular",
-    },
-    btn: {
-      backgroundColor: colors.primary,
-      paddingVertical: 16,
-      borderRadius: 12,
-      alignItems: "center",
-      marginTop: 4,
-    },
-    btnText: {
-      color: "#fff",
-      fontSize: 16,
-      fontWeight: "600" as const,
-      fontFamily: "Inter_600SemiBold",
-    },
-  });
-
-  return (
-    <Modal visible animationType="slide" transparent>
-      <View style={s.overlay}>
-        <View style={s.sheet}>
-          <View style={s.handle} />
-          <View style={s.closeRow}>
-            <Text style={s.title}>Commander</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={24} color={colors.mutedForeground} />
-            </TouchableOpacity>
-          </View>
-          <Text style={s.productName}>{product.name}</Text>
-          <Text style={s.price}>{product.price} FCFA</Text>
-
-          <TextInput style={s.input} placeholder="Nom complet" placeholderTextColor={colors.mutedForeground} value={name} onChangeText={setName} />
-          <TextInput style={s.input} placeholder="Email" placeholderTextColor={colors.mutedForeground} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-          <TextInput style={s.input} placeholder="Téléphone (optionnel)" placeholderTextColor={colors.mutedForeground} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-
-          <TouchableOpacity style={[s.btn, loading && { opacity: 0.6 }]} onPress={submit} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Confirmer la commande</Text>}
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
   );
 }
 

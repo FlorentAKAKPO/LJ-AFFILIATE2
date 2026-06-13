@@ -13,47 +13,31 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { supabase } from "@/lib/supabase";
 import { useColors } from "@/hooks/useColors";
+
+const ADMIN_PASSWORD = "adminneW";
 
 export default function AdminLoginScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert("Erreur", "Veuillez remplir tous les champs.");
-      return;
-    }
-    setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setLoading(true);
+    await new Promise((r) => setTimeout(r, 300));
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
+    if (password === ADMIN_PASSWORD) {
+      await AsyncStorage.setItem("admin", "true");
       setLoading(false);
-      Alert.alert("Erreur", error.message);
-      return;
-    }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", data.user.id)
-      .single();
-
-    if (profile?.role !== "admin") {
-      await supabase.auth.signOut();
+      router.replace("/admin");
+    } else {
       setLoading(false);
-      Alert.alert("Accès refusé", "Compte non-administrateur.");
-      return;
+      Alert.alert("Accès refusé", "Mot de passe incorrect.");
     }
-
-    setLoading(false);
-    router.replace("/admin");
   };
 
   const s = styles(colors, insets);
@@ -62,23 +46,9 @@ export default function AdminLoginScreen() {
     <View style={s.container}>
       <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={s.inner}>
-        <View style={s.logoRow}>
-          <Text style={s.logoLJ}>LJ </Text>
-          <Text style={s.logoAffiliate}>ADMIN</Text>
-        </View>
-        <Text style={s.subtitle}>Accès administrateur</Text>
+        <Text style={s.title}>Administration</Text>
 
         <View style={s.card}>
-          <TextInput
-            style={s.input}
-            placeholder="Email admin"
-            placeholderTextColor={colors.mutedForeground}
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            testID="admin-email-input"
-          />
           <TextInput
             style={s.input}
             placeholder="Mot de passe"
@@ -86,8 +56,10 @@ export default function AdminLoginScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
+            onSubmitEditing={handleLogin}
             testID="admin-password-input"
           />
+
           <TouchableOpacity
             style={[s.btn, loading && s.btnDisabled]}
             onPress={handleLogin}
@@ -97,7 +69,7 @@ export default function AdminLoginScreen() {
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={s.btnText}>Connexion admin</Text>
+              <Text style={s.btnText}>Connexion</Text>
             )}
           </TouchableOpacity>
 
@@ -114,33 +86,22 @@ const styles = (colors: ReturnType<typeof useColors>, insets: { top: number; bot
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     inner: {
-      flex: 1,
-      justifyContent: "center",
-      paddingHorizontal: 24,
+      flex: 1, justifyContent: "center", paddingHorizontal: 24,
       paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0),
       paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0),
     },
-    logoRow: { flexDirection: "row", justifyContent: "center", marginBottom: 8 },
-    logoLJ: { fontSize: 32, fontWeight: "700" as const, color: "#fff", fontFamily: "Inter_700Bold" },
-    logoAffiliate: { fontSize: 32, fontWeight: "700" as const, color: colors.primary, fontFamily: "Inter_700Bold" },
-    subtitle: { fontSize: 13, color: colors.mutedForeground, textAlign: "center", marginBottom: 28, fontFamily: "Inter_400Regular" },
+    title: {
+      fontSize: 28, fontWeight: "700" as const, color: colors.foreground,
+      fontFamily: "Inter_700Bold", textAlign: "center", marginBottom: 32,
+    },
     card: {
-      backgroundColor: colors.card,
-      borderRadius: colors.radius,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 24,
+      backgroundColor: colors.card, borderRadius: colors.radius,
+      borderWidth: 1, borderColor: colors.border, padding: 24,
     },
     input: {
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      color: colors.foreground,
-      fontSize: 15,
-      marginBottom: 12,
+      backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border,
+      borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14,
+      color: colors.foreground, fontSize: 15, marginBottom: 16,
       fontFamily: "Inter_400Regular",
     },
     btn: { backgroundColor: colors.primary, paddingVertical: 16, borderRadius: 12, alignItems: "center" },
