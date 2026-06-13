@@ -133,28 +133,58 @@ export default function CheckoutPage() {
 
           <div className="mt-4">
             <label className="block text-xs text-white/40 mb-2 uppercase tracking-wider">Mode de paiement *</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-0">
-              {["Moovmoney (+228 97 26 62 32)", "Mixx by Yas (+228 71 56 78 19)"].map((opt) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-0">
+              {[
+                {
+                  value: "Moovmoney (+228 97 26 62 32)",
+                  label: "Moovmoney",
+                  number: "+228 97 26 62 32",
+                  logo: "https://tse1.mm.bing.net/th/id/OIP.9i-A-cGi46VevzoUMuFLWQHaEo?cb=thfvnextfalcon2&rs=1&pid=ImgDetMain&o=7&rm=3",
+                  fallback: "🔵",
+                },
+                {
+                  value: "Mixx by Yas (+228 71 56 78 19)",
+                  label: "Mixx by Yas",
+                  number: "+228 71 56 78 19",
+                  logo: "https://tse2.mm.bing.net/th/id/OIP.9iP-hObotLEECfPUax9DZQHaFP?cb=thfvnextfalcon2&rs=1&pid=ImgDetMain&o=7&rm=3",
+                  fallback: "🟠",
+                },
+              ].map((opt) => (
                 <label
-                  key={opt}
-                  className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition ${
-                    form.payment === opt
-                      ? "border-red-500 bg-red-500/10"
-                      : "border-white/10 hover:border-white/20"
+                  key={opt.value}
+                  className={`flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${
+                    form.payment === opt.value
+                      ? "border-red-500 bg-red-500/10 shadow-sm shadow-red-500/10"
+                      : "border-white/10 hover:border-white/20 hover:bg-white/[0.02]"
                   }`}
                 >
                   <input
                     type="radio"
                     name="payment"
-                    value={opt}
-                    checked={form.payment === opt}
+                    value={opt.value}
+                    checked={form.payment === opt.value}
                     onChange={update}
                     className="hidden"
                   />
-                  <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition ${form.payment === opt ? "border-red-500" : "border-white/20"}`}>
-                    {form.payment === opt && <div className="w-2 h-2 rounded-full bg-red-500" />}
+                  {/* Logo */}
+                  <div className="w-11 h-11 rounded-xl overflow-hidden bg-white flex items-center justify-center shrink-0">
+                    <img
+                      src={opt.logo}
+                      alt={opt.label}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = "none";
+                        (e.target as HTMLImageElement).parentElement!.textContent = opt.fallback;
+                      }}
+                    />
                   </div>
-                  <span className="text-sm leading-tight">{opt}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm text-white">{opt.label}</p>
+                    <p className="text-white/40 text-xs">{opt.number}</p>
+                  </div>
+                  <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition ${form.payment === opt.value ? "border-red-500" : "border-white/20"}`}>
+                    {form.payment === opt.value && <div className="w-2 h-2 rounded-full bg-red-500" />}
+                  </div>
                 </label>
               ))}
             </div>

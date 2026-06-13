@@ -13,13 +13,20 @@ export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [session, setSession] = useState<any>(null);
   const [copied, setCopied] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string>(localStorage.getItem("platform_logo_url") || "");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    // Handle ?ref= deep link
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("ref");
     if (ref) localStorage.setItem("affiliate_ref", ref);
+
+    /* sync logo live when admin changes it in another tab */
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "platform_logo_url") setLogoUrl(e.newValue || "");
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const adminAccess = () => {
@@ -67,10 +74,14 @@ export default function HomePage() {
           {/* Logo — triple-tap for admin */}
           <button onClick={adminAccess} className="flex items-center gap-3 group">
             <div
-              className="w-10 h-10 rounded-xl bg-red-600 flex items-center justify-center transition-all group-hover:scale-110"
-              style={{ boxShadow: "0 0 30px rgba(255,30,45,0.5)" }}
+              className="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center transition-all group-hover:scale-110 shrink-0"
+              style={{ background: logoUrl ? "transparent" : "#dc2626", boxShadow: "0 0 30px rgba(255,30,45,0.4)" }}
             >
-              <Zap size={18} fill="white" color="white" />
+              {logoUrl ? (
+                <img src={logoUrl} alt="Logo" className="w-full h-full object-cover rounded-xl" onError={() => setLogoUrl("")} />
+              ) : (
+                <Zap size={18} fill="white" color="white" />
+              )}
             </div>
             <div className="text-left hidden sm:block">
               <div className="font-black text-[17px] leading-tight tracking-tight">

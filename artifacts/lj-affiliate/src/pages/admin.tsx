@@ -95,8 +95,14 @@ export default function AdminPage() {
   const [logoCompressing, setLogoCompressing] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
+  /* user editing */
+  const [editUser, setEditUser] = useState<any>(null);
+  const [editUserForm, setEditUserForm] = useState({ username: "", email: "", affiliate_code: "", commission_rate: "20", total_revenue: "0" });
+
   /* settings */
   const [commissionRate, setCommissionRate] = useState(20);
+  const [platformName, setPlatformName] = useState(localStorage.getItem("platform_name") || "LJ Affiliate");
+  const [platformDesc, setPlatformDesc] = useState(localStorage.getItem("platform_desc") || "");
 
   /* ─── toast ─── */
   const addToast = useCallback((msg: string, type: Toast["type"] = "success") => {
@@ -212,6 +218,32 @@ export default function AdminPage() {
     load();
   }
 
+  function openEditUser(u: any) {
+    setEditUser(u);
+    setEditUserForm({
+      username: u.username || "",
+      email: u.email || "",
+      affiliate_code: u.affiliate_code || "",
+      commission_rate: String(u.commission_rate ?? 20),
+      total_revenue: String(u.total_revenue ?? 0),
+    });
+  }
+
+  async function saveUser() {
+    if (!editUser) return;
+    const { error } = await supabase.from("profiles").update({
+      username: editUserForm.username,
+      email: editUserForm.email,
+      affiliate_code: editUserForm.affiliate_code,
+      commission_rate: Number(editUserForm.commission_rate),
+      total_revenue: Number(editUserForm.total_revenue),
+    }).eq("id", editUser.id);
+    if (error) { addToast("Erreur: " + error.message, "error"); return; }
+    addToast("Affilié mis à jour ✓");
+    setEditUser(null);
+    load();
+  }
+
   /* ─── order status ─── */
   async function setOrderStatus(id: string, status: string) {
     await supabase.from("orders").update({ status }).eq("id", id);
@@ -223,6 +255,12 @@ export default function AdminPage() {
   async function saveCommissionRate() {
     await supabase.from("profiles").update({ commission_rate: commissionRate }).neq("id", "");
     addToast("Taux de commission mis à jour ✓");
+  }
+
+  function savePlatformInfo() {
+    localStorage.setItem("platform_name", platformName);
+    localStorage.setItem("platform_desc", platformDesc);
+    addToast("Infos plateforme enregistrées ✓");
   }
 
   const signOut = () => { localStorage.removeItem("admin"); navigate("/"); };
@@ -430,18 +468,71 @@ export default function AdminPage() {
               <p className="text-white/30 text-sm mb-6">{users.length} affilié{users.length !== 1 ? "s" : ""} inscrits</p>
               <div className="space-y-3">
                 {users.map((u: any) => (
-                  <div key={u.id} className="glass rounded-xl p-4 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-red-600/20 flex items-center justify-center font-bold text-red-400 shrink-0">
-                      {u.username?.[0]?.toUpperCase() || "?"}
+                  <div key={u.id} className="glass rounded-xl overflow-hidden">
+                    {/* Row */}
+                    <div className="p-4 flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-red-600/20 flex items-center justify-center font-bold text-red-400 shrink-0">
+                        {u.username?.[0]?.toUpperCase() || "?"}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-sm">{u.username}</p>
+                        <p className="text-white/40 text-xs">{u.email}</p>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <span className="badge badge-red text-[11px]">code: {u.affiliate_code}</span>
+                          <span className="badge badge-green text-[11px]">{u.commission_rate ?? 20}%</span>
+                          <span className="badge text-[11px] bg-white/5 text-white/40">{u.total_revenue ?? 0} FCFA</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => editUser?.id === u.id ? setEditUser(null) : openEditUser(u)}
+                          className={`p-2 rounded-lg transition ${editUser?.id === u.id ? "bg-blue-500/20 text-blue-300" : "bg-blue-500/10 hover:bg-blue-500/20 text-blue-400"}`}
+                          title="Modifier"
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                        <button onClick={() => deleteUser(u.id)} className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition" title="Supprimer">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm">{u.username}</p>
-                      <p className="text-white/40 text-xs">{u.email}</p>
-                      <span className="badge badge-red text-[11px] mt-1">code: {u.affiliate_code}</span>
-                    </div>
-                    <button onClick={() => deleteUser(u.id)} className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition" title="Supprimer">
-                      <Trash2 size={14} />
-                    </button>
+
+                    {/* Inline edit form */}
+                    {editUser?.id === u.id && (
+                      <div className="border-t border-white/[0.06] bg-white/[0.02] p-4 space-y-3 fade-in">
+                        <p className="text-xs text-white/40 uppercase tracking-wider mb-3">Modifier les données de l'affilié</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] text-white/30 mb-1">Nom d'utilisateur</label>
+                            <input className="input mb-0 text-sm h-9" value={editUserForm.username} onChange={(e) => setEditUserForm({ ...editUserForm, username: e.target.value })} placeholder="Username" />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-white/30 mb-1">Email</label>
+                            <input className="input mb-0 text-sm h-9" value={editUserForm.email} onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })} placeholder="Email" />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-white/30 mb-1">Code affilié</label>
+                            <input className="input mb-0 text-sm h-9 font-mono" value={editUserForm.affiliate_code} onChange={(e) => setEditUserForm({ ...editUserForm, affiliate_code: e.target.value })} placeholder="Code affilié" />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-white/30 mb-1">Taux de commission (%)</label>
+                            <input type="number" min="1" max="100" className="input mb-0 text-sm h-9" value={editUserForm.commission_rate} onChange={(e) => setEditUserForm({ ...editUserForm, commission_rate: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-white/30 mb-1">Revenus cumulés (FCFA)</label>
+                            <input type="number" className="input mb-0 text-sm h-9" value={editUserForm.total_revenue} onChange={(e) => setEditUserForm({ ...editUserForm, total_revenue: e.target.value })} />
+                          </div>
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                          <button onClick={saveUser} className="btn-red text-xs px-4 py-2 h-auto rounded-xl flex items-center gap-1.5">
+                            <Check size={13} /> Enregistrer
+                          </button>
+                          <button onClick={() => setEditUser(null)} className="btn-ghost text-xs px-4 py-2 h-auto rounded-xl">
+                            Annuler
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
                 {users.length === 0 && (
@@ -743,6 +834,23 @@ export default function AdminPage() {
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* INFOS PLATEFORME */}
+              <div className="glass rounded-2xl p-6">
+                <h3 className="font-semibold mb-1 flex items-center gap-2"><Settings size={16} className="text-red-400" /> Informations plateforme</h3>
+                <p className="text-white/30 text-xs mb-4">Nom et description affichés sur le site</p>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] text-white/30 mb-1 uppercase tracking-wider">Nom de la plateforme</label>
+                    <input className="input mb-0" value={platformName} onChange={(e) => setPlatformName(e.target.value)} placeholder="LJ Affiliate" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-white/30 mb-1 uppercase tracking-wider">Slogan / description courte</label>
+                    <textarea className="input resize-none mb-0" rows={2} value={platformDesc} onChange={(e) => setPlatformDesc(e.target.value)} placeholder="Plateforme d'affiliation premium en Afrique..." />
+                  </div>
+                </div>
+                <button onClick={savePlatformInfo} className="btn-red text-sm px-5 py-2.5 h-auto rounded-xl mt-4">Enregistrer</button>
               </div>
 
               {/* COMMISSION */}
