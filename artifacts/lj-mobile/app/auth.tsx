@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -11,9 +11,11 @@ import {
   ActivityIndicator,
   StatusBar,
 } from "react-native";
+import { Redirect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/auth";
 import { useColors } from "@/hooks/useColors";
 
 type Mode = "login" | "register";
@@ -21,11 +23,14 @@ type Mode = "login" | "register";
 export default function AuthScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { session } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [loading, setLoading] = useState(false);
+
+  if (session) return <Redirect href="/" />;
 
   const handleAuth = async () => {
     if (!email || !password) {
